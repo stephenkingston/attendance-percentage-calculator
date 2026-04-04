@@ -165,6 +165,13 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
+// Local date string (YYYY-MM-DD) — avoids toISOString() timezone shift
+function toDateStr(d) {
+    return d.getFullYear() + '-' +
+        String(d.getMonth() + 1).padStart(2, '0') + '-' +
+        String(d.getDate()).padStart(2, '0');
+}
+
 const semesterStart = '{{ semester.start_date.isoformat() if semester else "" }}';
 const semesterEnd = '{{ semester.end_date.isoformat() if semester else "" }}';
 
@@ -207,11 +214,11 @@ if (calendarEl && semesterStart && semesterEnd) {
             const personalLeaveDates = new Set();
             const rainyDates = new Set();
             leaves.forEach(l => {
-                const start = new Date(l.start_date);
-                const end = new Date(l.end_date);
+                const start = new Date(l.start_date + 'T00:00:00');
+                const end = new Date(l.end_date + 'T00:00:00');
                 const current = new Date(start);
                 while (current <= end) {
-                    const ds = current.toISOString().split('T')[0];
+                    const ds = toDateStr(current);
                     if (l.leave_type === 'personal') personalLeaveDates.add(ds);
                     else rainyDates.add(ds);
                     current.setDate(current.getDate() + 1);
@@ -226,12 +233,12 @@ if (calendarEl && semesterStart && semesterEnd) {
                 dateFormat: 'Y-m-d',
                 onChange: function(selectedDates) {
                     if (selectedDates.length === 2) {
-                        document.getElementById('leave-start').value = selectedDates[0].toISOString().split('T')[0];
-                        document.getElementById('leave-end').value = selectedDates[1].toISOString().split('T')[0];
+                        document.getElementById('leave-start').value = toDateStr(selectedDates[0]);
+                        document.getElementById('leave-end').value = toDateStr(selectedDates[1]);
                     }
                 },
                 onDayCreate: function(dObj, dStr, fp, dayElem) {
-                    const dateStr = dayElem.dateObj.toISOString().split('T')[0];
+                    const dateStr = toDateStr(dayElem.dateObj);
                     const day = dayElem.dateObj.getDay();
 
                     if (day === 0 || day === 6) {
