@@ -40,7 +40,7 @@ def dashboard():
     today = datetime.now(pytz.timezone('Asia/Kolkata')).strftime('%B %d, %Y (%A)')
 
     def leave_day_count(leave):
-        return count_leave_working_days(leave.start_date, leave.end_date, excluded_dates)
+        return count_leave_working_days(leave.start_date, leave.end_date)
 
     return render_template('dashboard.html', semester=semester, stats=stats,
                            leaves=leaves, today=today, leave_day_count=leave_day_count)
@@ -157,6 +157,24 @@ def add_leave():
     existing_leaves = Leave.query.filter_by(semester_id=semester.id).all()
     if check_leave_overlap(start_date, end_date, existing_leaves):
         flash('Leave dates overlap with an existing leave.', 'error')
+        return redirect(url_for('main.dashboard'))
+
+    # Check if all weekdays in range are already public holidays
+    actual_days = count_leave_working_days(start_date, end_date)
+    holiday_names = []
+    current = start_date
+    from datetime import timedelta
+    while current <= end_date:
+        if current.weekday() < 5 and current in ALL_HOLIDAYS:
+            holiday_names.append(f'{current.strftime("%b %d")} is {ALL_HOLIDAYS[current]}')
+        current += timedelta(days=1)
+
+    if actual_days == 0:
+        flash('All days in this range are weekends.', 'error')
+        return redirect(url_for('main.dashboard'))
+
+    if actual_days == len(holiday_names):
+        flash(f'All weekdays in this range are already public holidays: {", ".join(holiday_names)}. No need to mark a leave.', 'error')
         return redirect(url_for('main.dashboard'))
 
     leave = Leave(semester_id=semester.id, start_date=start_date, end_date=end_date, leave_type=leave_type)
