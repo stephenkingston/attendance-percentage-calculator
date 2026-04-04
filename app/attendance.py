@@ -60,13 +60,18 @@ def get_leave_working_days(leave_start, leave_end, working_days):
     return set(d for d in working_days if d in leave_dates)
 
 
-def get_all_personal_leave_days(leaves, working_days):
-    """Given a list of Leave objects with leave_type='personal', return set of working days taken."""
+def get_all_personal_leave_days(leaves, working_days, excluded_dates=None):
+    """Return set of working days taken as personal leave.
+
+    Weekends, public holidays, and rainy holidays within a leave range
+    are excluded from the personal leave count.
+    """
+    excluded = set(excluded_dates) if excluded_dates else set()
     taken = set()
     for leave in leaves:
         if leave.leave_type == 'personal':
             taken |= get_leave_working_days(leave.start_date, leave.end_date, working_days)
-    return taken
+    return taken - excluded
 
 
 def get_all_rainy_holiday_days(leaves):
@@ -99,12 +104,20 @@ def calculate_attendance(semester, leaves):
     working_days = get_working_days(semester.start_date, semester.end_date, rainy_days)
     today = get_today_ist()
 
+    # Public holidays + rainy holidays that fall on weekdays should not
+    # count as personal leave days if they overlap with a leave range.
+    holidays_in_range = set()
+    for d in ALL_HOLIDAYS:
+        if semester.start_date <= d <= semester.end_date and d.weekday() < 5:
+            holidays_in_range.add(d)
+    excluded_from_leaves = holidays_in_range | rainy_days
+
     # Clamp today to semester range for elapsed calculation
     effective_today = min(today, semester.end_date)
     effective_today = max(effective_today, semester.start_date)
 
     days_elapsed = [d for d in working_days if d <= effective_today]
-    personal_leave_days = get_all_personal_leave_days(leaves, working_days)
+    personal_leave_days = get_all_personal_leave_days(leaves, working_days, excluded_from_leaves)
     personal_leaves_in_elapsed = personal_leave_days & set(days_elapsed)
 
     days_attended = len(days_elapsed) - len(personal_leaves_in_elapsed)
@@ -130,6 +143,18 @@ def calculate_attendance(semester, leaves):
         'is_below_threshold': attendance_percentage < 75.0,
         'current_date': today,
     }
+
+
+def count_leave_working_days(leave_start, leave_end, excluded_dates=None):
+    """Count actual working days in a leave range, excluding weekends and holidays."""
+    excluded = set(excluded_dates) if excluded_dates else set()
+    count = 0
+    current = leave_start
+    while current <= leave_end:
+        if current.weekday() < 5 and current not in excluded:
+            count += 1
+        current += timedelta(days=1)
+    return count
 
 
 def check_leave_overlap(new_start, new_end, existing_leaves, exclude_id=None):

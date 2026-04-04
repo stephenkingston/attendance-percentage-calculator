@@ -142,7 +142,7 @@
                     <tr>
                         <td>{{ leave.start_date.strftime('%b %d') }} - {{ leave.end_date.strftime('%b %d') }}</td>
                         <td class="leave-type-{{ leave.leave_type }}">{{ leave.leave_type }}</td>
-                        <td>{{ (leave.end_date - leave.start_date).days + 1 }}</td>
+                        <td>{{ leave_day_count(leave) }}</td>
                         <td>
                             <form method="POST" action="{{ url_for('main.delete_leave', leave_id=leave.id) }}">
                                 <button type="submit" class="btn btn-danger btn-small">Remove</button>

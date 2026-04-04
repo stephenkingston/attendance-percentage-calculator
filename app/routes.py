@@ -4,8 +4,8 @@ from flask_login import login_required, current_user
 from app import db
 from app.models import Semester, Leave
 from app.attendance import (
-    calculate_attendance, count_weekdays, check_leave_overlap,
-    get_all_rainy_holiday_days, get_today_ist
+    calculate_attendance, count_weekdays, count_leave_working_days,
+    check_leave_overlap, get_all_rainy_holiday_days, get_today_ist
 )
 from app.holidays import ALL_HOLIDAYS, is_national_holiday, is_tn_state_holiday
 import pytz
@@ -26,14 +26,24 @@ def dashboard():
     semester = Semester.query.filter_by(user_id=current_user.id).order_by(Semester.id.desc()).first()
     stats = None
     leaves = []
+    excluded_dates = set()
 
     if semester:
         leaves = Leave.query.filter_by(semester_id=semester.id).all()
         stats = calculate_attendance(semester, leaves)
+        rainy = get_all_rainy_holiday_days(leaves)
+        for d in ALL_HOLIDAYS:
+            if semester.start_date <= d <= semester.end_date and d.weekday() < 5:
+                excluded_dates.add(d)
+        excluded_dates |= rainy
 
     today = datetime.now(pytz.timezone('Asia/Kolkata')).strftime('%B %d, %Y (%A)')
 
-    return render_template('dashboard.html', semester=semester, stats=stats, leaves=leaves, today=today)
+    def leave_day_count(leave):
+        return count_leave_working_days(leave.start_date, leave.end_date, excluded_dates)
+
+    return render_template('dashboard.html', semester=semester, stats=stats,
+                           leaves=leaves, today=today, leave_day_count=leave_day_count)
 
 
 @main_bp.route('/semester/create', methods=['POST'])
