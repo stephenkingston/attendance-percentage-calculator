@@ -40,7 +40,7 @@ def dashboard():
     today = datetime.now(pytz.timezone('Asia/Kolkata')).strftime('%B %d, %Y (%A)')
 
     def leave_day_count(leave):
-        return count_leave_working_days(leave.start_date, leave.end_date)
+        return count_leave_working_days(leave.start_date, leave.end_date, excluded_dates)
 
     return render_template('dashboard.html', semester=semester, stats=stats,
                            leaves=leaves, today=today, leave_day_count=leave_day_count)
