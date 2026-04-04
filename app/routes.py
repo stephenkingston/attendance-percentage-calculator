@@ -37,7 +37,7 @@ def dashboard():
                 excluded_dates.add(d)
         excluded_dates |= rainy
 
-    today = datetime.now(pytz.timezone('Asia/Kolkata')).strftime('%B %d, %Y (%A)')
+    today = datetime.now(pytz.timezone('Asia/Kolkata')).strftime('%d/%m/%Y (%A)')
 
     def leave_day_count(leave):
         return count_leave_working_days(leave.start_date, leave.end_date, excluded_dates)
@@ -166,7 +166,7 @@ def add_leave():
     from datetime import timedelta
     while current <= end_date:
         if current.weekday() < 5 and current in ALL_HOLIDAYS:
-            holiday_names.append(f'{current.strftime("%b %d")} is {ALL_HOLIDAYS[current]}')
+            holiday_names.append(f'{current.strftime("%d/%m/%Y")} is {ALL_HOLIDAYS[current]}')
         current += timedelta(days=1)
 
     if actual_days == 0:
