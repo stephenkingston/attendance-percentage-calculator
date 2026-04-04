@@ -21,11 +21,11 @@
         </div>
         <div class="form-group">
             <label for="sem-start">Start Date</label>
-            <input type="date" id="sem-start" name="start_date" required>
+            <input type="text" id="sem-start" name="start_date" placeholder="dd/mm/yyyy" required>
         </div>
         <div class="form-group">
             <label for="sem-end">End Date</label>
-            <input type="date" id="sem-end" name="end_date" required>
+            <input type="text" id="sem-end" name="end_date" placeholder="dd/mm/yyyy" required>
         </div>
         <div class="form-group">
             <span id="working-day-count" class="working-day-indicator"></span>
@@ -76,15 +76,11 @@
         <small>({{ semester.start_date.strftime('%d/%m/%Y') }} - {{ semester.end_date.strftime('%d/%m/%Y') }})</small>
     </h2>
     <div class="semester-actions">
-        <form method="POST" action="{{ url_for('main.update_semester') }}" class="form-inline">
-            <div class="form-group">
-                <label for="extend-end">Extend End Date</label>
-                <input type="date" id="extend-end" name="end_date" min="{{ semester.end_date.strftime('%Y-%m-%d') }}">
-            </div>
+        <form method="POST" action="{{ url_for('main.update_semester') }}" class="semester-actions-row">
+            <label for="extend-end">Extend End Date</label>
+            <input type="text" id="extend-end" name="end_date" placeholder="dd/mm/yyyy">
             <button type="submit" class="btn btn-primary btn-small">Update</button>
-        </form>
-        <form method="POST" action="{{ url_for('main.delete_semester') }}">
-            <button type="submit" class="btn btn-danger btn-small" onclick="return confirm('Delete this semester and all its leaves?')">Delete Semester</button>
+            <button type="submit" class="btn btn-danger btn-small" formaction="{{ url_for('main.delete_semester') }}" formmethod="POST" onclick="return confirm('Delete this semester and all its leaves?')">Delete Semester</button>
         </form>
     </div>
 </div>
@@ -110,11 +106,11 @@
             <form method="POST" action="{{ url_for('main.add_leave') }}" id="leave-form">
                 <div class="form-group">
                     <label for="leave-start">Start Date</label>
-                    <input type="date" id="leave-start" name="start_date" required>
+                    <input type="text" id="leave-start" name="start_date" placeholder="dd/mm/yyyy" required>
                 </div>
                 <div class="form-group">
                     <label for="leave-end">End Date</label>
-                    <input type="date" id="leave-end" name="end_date" required>
+                    <input type="text" id="leave-end" name="end_date" placeholder="dd/mm/yyyy" required>
                 </div>
                 <div class="form-group">
                     <label>Leave Type</label>
@@ -177,13 +173,22 @@ function toDateStr(d) {
 const semesterStart = '{{ semester.start_date.isoformat() if semester else "" }}';
 const semesterEnd = '{{ semester.end_date.isoformat() if semester else "" }}';
 
-// Working day counter for semester creation
+// Shared Flatpickr options: shows dd/mm/yyyy, submits YYYY-MM-DD
+const fpOpts = {
+    dateFormat: 'Y-m-d',
+    altInput: true,
+    altFormat: 'd/m/Y',
+    allowInput: true,
+};
+
+// Semester creation date pickers + weekday counter
 const semStartInput = document.getElementById('sem-start');
 const semEndInput = document.getElementById('sem-end');
 const workingDayCount = document.getElementById('working-day-count');
 
 if (semStartInput && semEndInput) {
     function updateWorkingDays() {
+        // Read the hidden value (YYYY-MM-DD)
         const start = semStartInput.value;
         const end = semEndInput.value;
         if (!start || !end) { workingDayCount.textContent = ''; return; }
@@ -200,9 +205,21 @@ if (semStartInput && semEndInput) {
         const color = count === 60 ? 'green' : 'red';
         workingDayCount.innerHTML = `<span style="color:${color};font-weight:bold">Weekdays: ${count}/60</span>`;
     }
-    semStartInput.addEventListener('change', updateWorkingDays);
-    semEndInput.addEventListener('change', updateWorkingDays);
+    flatpickr(semStartInput, { ...fpOpts, onChange: updateWorkingDays });
+    flatpickr(semEndInput, { ...fpOpts, onChange: updateWorkingDays });
 }
+
+// Extend end date picker
+const extendEnd = document.getElementById('extend-end');
+if (extendEnd) {
+    flatpickr(extendEnd, { ...fpOpts, minDate: semesterEnd });
+}
+
+// Leave form date pickers
+const leaveStart = document.getElementById('leave-start');
+const leaveEnd = document.getElementById('leave-end');
+if (leaveStart) flatpickr(leaveStart, { ...fpOpts, minDate: semesterStart, maxDate: semesterEnd });
+if (leaveEnd) flatpickr(leaveEnd, { ...fpOpts, minDate: semesterStart, maxDate: semesterEnd });
 
 // Calendar initialization
 const calendarEl = document.getElementById('calendar');
@@ -239,8 +256,8 @@ if (calendarEl && semesterStart && semesterEnd) {
                 dateFormat: 'Y-m-d',
                 onChange: function(selectedDates) {
                     if (selectedDates.length === 2) {
-                        document.getElementById('leave-start').value = toDateStr(selectedDates[0]);
-                        document.getElementById('leave-end').value = toDateStr(selectedDates[1]);
+                        leaveStart._flatpickr.setDate(selectedDates[0]);
+                        leaveEnd._flatpickr.setDate(selectedDates[1]);
                     }
                 },
                 onDayCreate: function(dObj, dStr, fp, dayElem) {
