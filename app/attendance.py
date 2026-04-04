@@ -129,6 +129,7 @@ def calculate_attendance(semester, leaves):
         attendance_percentage = 100.0  # semester hasn't started yet
 
     total_personal_leaves = len(personal_leave_days & set(working_days))
+    future_personal_leaves = len(personal_leave_days - set(days_elapsed))
     max_allowed = 15  # 25% of 60
     remaining = max(0, max_allowed - total_personal_leaves)
 
@@ -139,6 +140,7 @@ def calculate_attendance(semester, leaves):
         'days_attended': days_attended,
         'attendance_percentage': round(attendance_percentage, 1),
         'personal_leaves_taken': total_personal_leaves,
+        'future_personal_leaves': future_personal_leaves,
         'remaining_leaves': remaining,
         'is_below_threshold': attendance_percentage < 75.0,
         'current_date': today,

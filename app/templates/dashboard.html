@@ -59,6 +59,8 @@
         <div class="stat-label">Leaves Remaining</div>
         {% if stats.remaining_leaves == 0 %}
         <div class="stat-warning">No more leaves allowed!</div>
+        {% elif stats.future_personal_leaves > 0 %}
+        <div class="stat-note">(-{{ stats.future_personal_leaves }} marked for future)</div>
         {% endif %}
     </div>
 

@@ -155,6 +155,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px
 .stat-value small { font-size: 1rem; color: var(--text-muted); font-weight: normal; }
 .stat-label { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.25rem; }
 .stat-warning { color: var(--danger); font-size: 0.8rem; margin-top: 0.5rem; font-weight: 600; }
+.stat-note { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.5rem; }
 
 .stat-success .stat-value { color: var(--success); }
 .stat-danger .stat-value { color: var(--danger); }
