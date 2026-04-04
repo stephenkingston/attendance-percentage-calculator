@@ -129,7 +129,8 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px
 .section h2 small { font-weight: normal; color: var(--text-muted); font-size: 0.85rem; }
 .section h3 { font-size: 1rem; margin-bottom: 0.75rem; color: var(--text-muted); }
 
-.semester-delete-form { display: inline-block; margin-left: 0.5rem; }
+.semester-actions { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-top: 0.75rem; }
+.semester-actions .form-inline { margin: 0; }
 
 /* Stats row */
 .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }

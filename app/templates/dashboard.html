@@ -73,9 +73,18 @@
     <h2>{{ semester.name }}
         <small>({{ semester.start_date.strftime('%b %d, %Y') }} - {{ semester.end_date.strftime('%b %d, %Y') }})</small>
     </h2>
-    <form method="POST" action="{{ url_for('main.delete_semester') }}" class="semester-delete-form">
-        <button type="submit" class="btn btn-danger btn-small" onclick="return confirm('Delete this semester and all its leaves?')">Delete Semester</button>
-    </form>
+    <div class="semester-actions">
+        <form method="POST" action="{{ url_for('main.update_semester') }}" class="form-inline">
+            <div class="form-group">
+                <label for="extend-end">Extend End Date</label>
+                <input type="date" id="extend-end" name="end_date" min="{{ semester.end_date.strftime('%Y-%m-%d') }}">
+            </div>
+            <button type="submit" class="btn btn-primary btn-small">Update</button>
+        </form>
+        <form method="POST" action="{{ url_for('main.delete_semester') }}">
+            <button type="submit" class="btn btn-danger btn-small" onclick="return confirm('Delete this semester and all its leaves?')">Delete Semester</button>
+        </form>
+    </div>
 </div>
 
 <div class="two-col">
@@ -165,15 +174,13 @@ const semEndInput = document.getElementById('sem-end');
 const workingDayCount = document.getElementById('working-day-count');
 
 if (semStartInput && semEndInput) {
-    async function updateWorkingDays() {
+    function updateWorkingDays() {
         const start = semStartInput.value;
         const end = semEndInput.value;
         if (!start || !end) { workingDayCount.textContent = ''; return; }
 
-        const resp = await fetch(`/api/holidays`);
-        // Use local calculation for the count
-        const startDate = new Date(start);
-        const endDate = new Date(end);
+        const startDate = new Date(start + 'T00:00:00');
+        const endDate = new Date(end + 'T00:00:00');
         let count = 0;
         let current = new Date(startDate);
         while (current <= endDate) {
@@ -182,7 +189,7 @@ if (semStartInput && semEndInput) {
             current.setDate(current.getDate() + 1);
         }
         const color = count === 60 ? 'green' : 'red';
-        workingDayCount.innerHTML = `<span style="color:${color};font-weight:bold">Working days: ${count}/60</span>`;
+        workingDayCount.innerHTML = `<span style="color:${color};font-weight:bold">Weekdays: ${count}/60</span>`;
     }
     semStartInput.addEventListener('change', updateWorkingDays);
     semEndInput.addEventListener('change', updateWorkingDays);

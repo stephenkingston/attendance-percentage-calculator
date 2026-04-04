@@ -4,7 +4,7 @@ from flask_login import login_required, current_user
 from app import db
 from app.models import Semester, Leave
 from app.attendance import (
-    calculate_attendance, count_working_days, check_leave_overlap,
+    calculate_attendance, count_weekdays, check_leave_overlap,
     get_all_rainy_holiday_days, get_today_ist
 )
 from app.holidays import ALL_HOLIDAYS, is_national_holiday, is_tn_state_holiday
@@ -55,9 +55,9 @@ def create_semester():
         flash('End date must be after start date.', 'error')
         return redirect(url_for('main.dashboard'))
 
-    working = count_working_days(start_date, end_date)
+    working = count_weekdays(start_date, end_date)
     if working != 60:
-        flash(f'Semester must have exactly 60 working days. Currently {working} working days in the selected range.', 'error')
+        flash(f'Semester must have exactly 60 weekdays (Mon-Fri). Currently {working} weekdays in the selected range.', 'error')
         return redirect(url_for('main.dashboard'))
 
     existing = Semester.query.filter_by(user_id=current_user.id).first()
@@ -82,6 +82,33 @@ def delete_semester():
         db.session.delete(semester)
         db.session.commit()
         flash('Semester deleted.', 'success')
+    return redirect(url_for('main.dashboard'))
+
+
+@main_bp.route('/semester/update', methods=['POST'])
+@login_required
+def update_semester():
+    semester = Semester.query.filter_by(user_id=current_user.id).first()
+    if not semester:
+        flash('No semester found.', 'error')
+        return redirect(url_for('main.dashboard'))
+
+    end_date_str = request.form.get('end_date')
+    if not end_date_str:
+        flash('End date is required.', 'error')
+        return redirect(url_for('main.dashboard'))
+
+    from datetime import date
+    end_date = date.fromisoformat(end_date_str)
+
+    if end_date <= semester.start_date:
+        flash('End date must be after start date.', 'error')
+        return redirect(url_for('main.dashboard'))
+
+    semester.end_date = end_date
+    db.session.commit()
+
+    flash('Semester end date updated.', 'success')
     return redirect(url_for('main.dashboard'))
 
 

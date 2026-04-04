@@ -13,20 +13,40 @@ def get_today_ist():
     return datetime.now(IST).date()
 
 
+def get_weekdays(start_date, end_date):
+    """Return sorted list of weekdays (Mon-Fri) in a date range."""
+    days = []
+    current = start_date
+    while current <= end_date:
+        if current.weekday() < 5:
+            days.append(current)
+        current += timedelta(days=1)
+    return days
+
+
+def count_weekdays(start_date, end_date):
+    """Count weekdays (Mon-Fri) in a date range. Used for semester validation."""
+    return len(get_weekdays(start_date, end_date))
+
+
 def get_working_days(start_date, end_date, rainy_holidays=None):
-    """Return sorted list of working days (weekdays excluding public and rainy holidays)."""
+    """Return sorted list of working days (weekdays excluding rainy holidays).
+
+    Public holidays are included in the count — they count as attended days.
+    Only weekends and rainy holidays are excluded.
+    """
     rainy = set(rainy_holidays) if rainy_holidays else set()
     working = []
     current = start_date
     while current <= end_date:
-        if current.weekday() < 5 and current not in ALL_HOLIDAYS and current not in rainy:
+        if current.weekday() < 5 and current not in rainy:
             working.append(current)
         current += timedelta(days=1)
     return working
 
 
 def count_working_days(start_date, end_date, rainy_holidays=None):
-    """Count working days in a date range."""
+    """Count working days in a date range (weekdays minus rainy holidays)."""
     return len(get_working_days(start_date, end_date, rainy_holidays))
 
 
