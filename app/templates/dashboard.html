@@ -225,6 +225,10 @@ if (calendarEl && semesterStart && semesterEnd) {
                 }
             });
 
+            // Build a date -> holiday name lookup
+            const holidayNames = {};
+            holidays.forEach(h => { holidayNames[h.date] = h.name; });
+
             flatpickr(calendarEl, {
                 inline: true,
                 mode: 'range',
@@ -240,23 +244,29 @@ if (calendarEl && semesterStart && semesterEnd) {
                 onDayCreate: function(dObj, dStr, fp, dayElem) {
                     const dateStr = toDateStr(dayElem.dateObj);
                     const day = dayElem.dateObj.getDay();
+                    const tooltips = [];
 
                     if (day === 0 || day === 6) {
                         dayElem.classList.add('day-weekend');
                     }
                     if (nationalHolidays.has(dateStr)) {
                         dayElem.classList.add('day-national');
-                        dayElem.title = holidays.find(h => h.date === dateStr).name;
+                        tooltips.push(holidayNames[dateStr] + ' (National)');
                     }
                     if (tnHolidays.has(dateStr)) {
                         dayElem.classList.add('day-tn');
-                        dayElem.title = holidays.find(h => h.date === dateStr).name;
+                        tooltips.push(holidayNames[dateStr] + ' (TN State)');
                     }
                     if (personalLeaveDates.has(dateStr)) {
                         dayElem.classList.add('day-personal');
+                        tooltips.push('Personal Leave');
                     }
                     if (rainyDates.has(dateStr)) {
                         dayElem.classList.add('day-rainy');
+                        tooltips.push('Rainy Holiday');
+                    }
+                    if (tooltips.length) {
+                        dayElem.title = tooltips.join(' | ');
                     }
                 }
             });
