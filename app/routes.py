@@ -40,6 +40,12 @@ def dashboard():
     today = datetime.now(pytz.timezone('Asia/Kolkata')).strftime('%d/%m/%Y (%A)')
 
     def leave_day_count(leave):
+        if leave.leave_type == 'rainy':
+            holiday_only = set()
+            for d in ALL_HOLIDAYS:
+                if semester.start_date <= d <= semester.end_date and d.weekday() < 5:
+                    holiday_only.add(d)
+            return count_leave_working_days(leave.start_date, leave.end_date, holiday_only)
         return count_leave_working_days(leave.start_date, leave.end_date, excluded_dates)
 
     return render_template('dashboard.html', semester=semester, stats=stats,
@@ -65,9 +71,10 @@ def create_semester():
         flash('End date must be after start date.', 'error')
         return redirect(url_for('main.dashboard'))
 
-    working = count_weekdays(start_date, end_date)
+    holidays_in_range = sum(1 for d in ALL_HOLIDAYS if start_date <= d <= end_date and d.weekday() < 5)
+    working = count_weekdays(start_date, end_date) - holidays_in_range
     if working != 60:
-        flash(f'Semester must have exactly 60 weekdays (Mon-Fri). Currently {working} weekdays in the selected range.', 'error')
+        flash(f'Semester must have exactly 60 working days (weekdays minus public holidays). Currently {working} working days in the selected range.', 'error')
         return redirect(url_for('main.dashboard'))
 
     existing = Semester.query.filter_by(user_id=current_user.id).first()
@@ -202,6 +209,12 @@ def delete_leave(leave_id):
     db.session.commit()
     flash('Leave removed.', 'success')
     return redirect(url_for('main.dashboard'))
+
+
+@main_bp.route('/api/all-holidays')
+@login_required
+def api_all_holidays():
+    return jsonify([{'date': d.isoformat()} for d in ALL_HOLIDAYS])
 
 
 @main_bp.route('/api/holidays')

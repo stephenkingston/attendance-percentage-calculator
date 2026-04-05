@@ -25,7 +25,11 @@
         </div>
         <div class="form-group">
             <label for="sem-end">End Date</label>
-            <input type="text" id="sem-end" name="end_date" placeholder="dd/mm/yyyy" required>
+            <div style="display:flex;align-items:center;gap:4px;">
+                <button type="button" id="sem-end-minus" class="btn btn-small" title="Decrease end date">&minus;</button>
+                <input type="text" id="sem-end" name="end_date" placeholder="dd/mm/yyyy" required>
+                <button type="button" id="sem-end-plus" class="btn btn-small" title="Increase end date">&plus;</button>
+            </div>
         </div>
         <div class="form-group">
             <span id="working-day-count" class="working-day-indicator"></span>
@@ -54,10 +58,12 @@
         <div class="stat-label">Days Attended / Elapsed</div>
     </div>
 
-    <div class="stat-card {% if stats.remaining_leaves == 0 %}stat-danger{% else %}stat-success{% endif %}">
-        <div class="stat-value">{{ stats.remaining_leaves }}</div>
+    <div class="stat-card {% if stats.remaining_leaves <= 0 %}stat-danger{% else %}stat-success{% endif %}">
+        <div class="stat-value {% if stats.remaining_leaves < 0 %}pulse-danger{% endif %}">{{ stats.remaining_leaves }}</div>
         <div class="stat-label">Leaves Remaining</div>
-        {% if stats.remaining_leaves == 0 %}
+        {% if stats.remaining_leaves < 0 %}
+        <div class="stat-warning">{{ stats.remaining_leaves|abs }} extra {{ 'leave' if stats.remaining_leaves|abs == 1 else 'leaves' }} taken!</div>
+        {% elif stats.remaining_leaves == 0 %}
         <div class="stat-warning">No more leaves allowed!</div>
         {% elif stats.future_personal_leaves > 0 %}
         <div class="stat-note">(-{{ stats.future_personal_leaves }} marked for future)</div>
@@ -187,8 +193,14 @@ const semEndInput = document.getElementById('sem-end');
 const workingDayCount = document.getElementById('working-day-count');
 
 if (semStartInput && semEndInput) {
+    // Fetch holidays once for working day calculation
+    let holidayDates = new Set();
+    fetch('/api/all-holidays').then(r => r.json()).then(holidays => {
+        holidayDates = new Set(holidays.map(h => h.date));
+        updateWorkingDays();
+    });
+
     function updateWorkingDays() {
-        // Read the hidden value (YYYY-MM-DD)
         const start = semStartInput.value;
         const end = semEndInput.value;
         if (!start || !end) { workingDayCount.textContent = ''; return; }
@@ -199,14 +211,27 @@ if (semStartInput && semEndInput) {
         let current = new Date(startDate);
         while (current <= endDate) {
             const day = current.getDay();
-            if (day !== 0 && day !== 6) count++;
+            const ds = `${current.getFullYear()}-${String(current.getMonth()+1).padStart(2,'0')}-${String(current.getDate()).padStart(2,'0')}`;
+            if (day !== 0 && day !== 6 && !holidayDates.has(ds)) count++;
             current.setDate(current.getDate() + 1);
         }
         const color = count === 60 ? 'green' : 'red';
-        workingDayCount.innerHTML = `<span style="color:${color};font-weight:bold">Weekdays: ${count}/60</span>`;
+        workingDayCount.innerHTML = `<span style="color:${color};font-weight:bold">Working days: ${count}/60</span>`;
     }
+    const semEndFp = flatpickr(semEndInput, { ...fpOpts, onChange: updateWorkingDays });
     flatpickr(semStartInput, { ...fpOpts, onChange: updateWorkingDays });
-    flatpickr(semEndInput, { ...fpOpts, onChange: updateWorkingDays });
+
+    // +/- buttons: adjust end date to reach target working days
+    function adjustEndDate(delta) {
+        const end = semEndInput.value;
+        if (!end) return;
+        const d = new Date(end + 'T00:00:00');
+        d.setDate(d.getDate() + delta);
+        semEndFp.setDate(d);
+        updateWorkingDays();
+    }
+    document.getElementById('sem-end-minus').addEventListener('click', () => adjustEndDate(-1));
+    document.getElementById('sem-end-plus').addEventListener('click', () => adjustEndDate(1));
 }
 
 // Extend end date picker
@@ -276,7 +301,7 @@ if (calendarEl && semesterStart && semesterEnd) {
                         dayElem.classList.add('day-tn');
                         tooltips.push(holidayNames[dateStr] + ' (TN State)');
                     }
-                    if (personalLeaveDates.has(dateStr)) {
+                    if (personalLeaveDates.has(dateStr) && !nationalHolidays.has(dateStr) && !tnHolidays.has(dateStr)) {
                         dayElem.classList.add('day-personal');
                         tooltips.push('Personal Leave');
                     }

@@ -30,23 +30,19 @@ def count_weekdays(start_date, end_date):
 
 
 def get_working_days(start_date, end_date, rainy_holidays=None):
-    """Return sorted list of working days (weekdays excluding rainy holidays).
-
-    Public holidays are included in the count — they count as attended days.
-    Only weekends and rainy holidays are excluded.
-    """
+    """Return sorted list of working days (weekdays excluding public and rainy holidays)."""
     rainy = set(rainy_holidays) if rainy_holidays else set()
     working = []
     current = start_date
     while current <= end_date:
-        if current.weekday() < 5 and current not in rainy:
+        if current.weekday() < 5 and current not in ALL_HOLIDAYS and current not in rainy:
             working.append(current)
         current += timedelta(days=1)
     return working
 
 
 def count_working_days(start_date, end_date, rainy_holidays=None):
-    """Count working days in a date range (weekdays minus rainy holidays)."""
+    """Count working days in a date range (weekdays minus public and rainy holidays)."""
     return len(get_working_days(start_date, end_date, rainy_holidays))
 
 
@@ -104,20 +100,12 @@ def calculate_attendance(semester, leaves):
     working_days = get_working_days(semester.start_date, semester.end_date, rainy_days)
     today = get_today_ist()
 
-    # Public holidays + rainy holidays that fall on weekdays should not
-    # count as personal leave days if they overlap with a leave range.
-    holidays_in_range = set()
-    for d in ALL_HOLIDAYS:
-        if semester.start_date <= d <= semester.end_date and d.weekday() < 5:
-            holidays_in_range.add(d)
-    excluded_from_leaves = holidays_in_range | rainy_days
-
     # Clamp today to semester range for elapsed calculation
     effective_today = min(today, semester.end_date)
     effective_today = max(effective_today, semester.start_date)
 
     days_elapsed = [d for d in working_days if d <= effective_today]
-    personal_leave_days = get_all_personal_leave_days(leaves, working_days, excluded_from_leaves)
+    personal_leave_days = get_all_personal_leave_days(leaves, working_days)
     personal_leaves_in_elapsed = personal_leave_days & set(days_elapsed)
 
     days_attended = len(days_elapsed) - len(personal_leaves_in_elapsed)
@@ -131,7 +119,7 @@ def calculate_attendance(semester, leaves):
     total_personal_leaves = len(personal_leave_days & set(working_days))
     future_personal_leaves = len(personal_leave_days - set(days_elapsed))
     max_allowed = 15  # 25% of 60
-    remaining = max(0, max_allowed - total_personal_leaves)
+    remaining = max_allowed - total_personal_leaves
 
     return {
         'working_days': working_days,
