@@ -275,7 +275,6 @@ def add_user_leave(user_id):
 
     start_str = request.form.get("start_date")
     end_str = request.form.get("end_date")
-    leave_type = request.form.get("leave_type", "personal")
 
     if not start_str or not end_str:
         flash("Start and end dates are required.", "error")
@@ -293,7 +292,7 @@ def add_user_leave(user_id):
         user_id=user.id,
         start_date=start_date,
         end_date=end_date,
-        leave_type=leave_type,
+        leave_type="personal",
     )
     db.session.add(leave)
     db.session.commit()

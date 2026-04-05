@@ -110,13 +110,9 @@
             <input type="text" id="admin-leave-end" name="end_date" placeholder="dd/mm/yyyy" required>
         </div>
         <div class="form-group">
-            <label>Type</label>
-            <div class="radio-group">
-                <label><input type="radio" name="leave_type" value="personal" checked> Personal</label>
-                <label><input type="radio" name="leave_type" value="rainy"> Rainy/Official</label>
-            </div>
+            <label>&nbsp;</label>
+            <button type="submit" class="btn btn-primary btn-small">Add Personal Leave</button>
         </div>
-        <button type="submit" class="btn btn-primary btn-small">Add Leave</button>
     </form>
 
     {% if leaves %}
