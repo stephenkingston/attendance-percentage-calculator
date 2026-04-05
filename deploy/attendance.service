@@ -1,0 +1,13 @@
+[Unit]
+Description=Attendance Calculator Gunicorn Service
+After=network.target
+
+[Service]
+User=stephen
+Group=www-data
+WorkingDirectory=/home/stephen/Downloads/attendance-percentage-calculator
+Environment="SECRET_KEY=change-this-to-a-random-secret"
+ExecStart=/home/stephen/Downloads/attendance-percentage-calculator/.venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 "run:create_app()"
+
+[Install]
+WantedBy=multi-user.target
