@@ -13,29 +13,8 @@
 
 {% if not semester %}
 <div class="section">
-    <h2>Create Semester</h2>
-    <form method="POST" action="{{ url_for('main.create_semester') }}" class="form-inline">
-        <div class="form-group">
-            <label for="sem-name">Semester Name</label>
-            <input type="text" id="sem-name" name="name" placeholder="e.g. Semester 1 - Fall 2025" required>
-        </div>
-        <div class="form-group">
-            <label for="sem-start">Start Date</label>
-            <input type="text" id="sem-start" name="start_date" placeholder="dd/mm/yyyy" required>
-        </div>
-        <div class="form-group">
-            <label for="sem-end">End Date</label>
-            <div style="display:flex;align-items:center;gap:4px;">
-                <button type="button" id="sem-end-minus" class="btn btn-small" title="Decrease end date">&minus;</button>
-                <input type="text" id="sem-end" name="end_date" placeholder="dd/mm/yyyy" required>
-                <button type="button" id="sem-end-plus" class="btn btn-small" title="Increase end date">&plus;</button>
-            </div>
-        </div>
-        <div class="form-group">
-            <span id="working-day-count" class="working-day-indicator"></span>
-        </div>
-        <button type="submit" class="btn btn-primary">Create Semester</button>
-    </form>
+    <h2>No Active Semester</h2>
+    <p class="empty-state">No semester has been set up yet. Please contact your admin to create one.</p>
 </div>
 
 {% else %}
@@ -65,8 +44,6 @@
         <div class="stat-warning">{{ stats.remaining_leaves|abs }} extra {{ 'leave' if stats.remaining_leaves|abs == 1 else 'leaves' }} taken!</div>
         {% elif stats.remaining_leaves == 0 %}
         <div class="stat-warning">No more leaves allowed!</div>
-        {% elif stats.future_personal_leaves > 0 %}
-        <div class="stat-note">(-{{ stats.future_personal_leaves }} marked for future)</div>
         {% endif %}
     </div>
 
@@ -81,14 +58,6 @@
     <h2>{{ semester.name }}
         <small>({{ semester.start_date.strftime('%d/%m/%Y') }} - {{ semester.end_date.strftime('%d/%m/%Y') }})</small>
     </h2>
-    <div class="semester-actions">
-        <form method="POST" action="{{ url_for('main.update_semester') }}" class="semester-actions-row">
-            <label for="extend-end">Extend End Date</label>
-            <input type="text" id="extend-end" name="end_date" placeholder="dd/mm/yyyy">
-            <button type="submit" class="btn btn-primary btn-small">Update</button>
-            <button type="submit" class="btn btn-danger btn-small" formaction="{{ url_for('main.delete_semester') }}" formmethod="POST" onclick="return confirm('Delete this semester and all its leaves?')">Delete Semester</button>
-        </form>
-    </div>
 </div>
 
 <div class="two-col">
@@ -111,20 +80,18 @@
             <h3>Mark Leave</h3>
             <form method="POST" action="{{ url_for('main.add_leave') }}" id="leave-form">
                 <div class="form-group">
-                    <label for="leave-start">Start Date</label>
+                    <label for="leave-start">Date</label>
                     <input type="text" id="leave-start" name="start_date" placeholder="dd/mm/yyyy" required>
                 </div>
                 <div class="form-group">
-                    <label for="leave-end">End Date</label>
-                    <input type="text" id="leave-end" name="end_date" placeholder="dd/mm/yyyy" required>
-                </div>
-                <div class="form-group">
-                    <label>Leave Type</label>
-                    <div class="radio-group">
-                        <label><input type="radio" name="leave_type" value="personal" checked> Personal Leave</label>
-                        <label><input type="radio" name="leave_type" value="rainy"> Extra Official Holiday (eg. rainy)</label>
+                    <label>Number of Days</label>
+                    <div style="display:flex;align-items:center;gap:4px;">
+                        <button type="button" id="days-minus" class="btn btn-small" title="Decrease days">&minus;</button>
+                        <input type="number" id="leave-days" value="1" min="1" style="width:60px;text-align:center;" readonly>
+                        <button type="button" id="days-plus" class="btn btn-small" title="Increase days">&plus;</button>
                     </div>
                 </div>
+                <input type="hidden" id="leave-end" name="end_date">
                 <button type="submit" class="btn btn-primary">Add Leave</button>
             </form>
         </div>
@@ -187,64 +154,33 @@ const fpOpts = {
     allowInput: true,
 };
 
-// Semester creation date pickers + weekday counter
-const semStartInput = document.getElementById('sem-start');
-const semEndInput = document.getElementById('sem-end');
-const workingDayCount = document.getElementById('working-day-count');
-
-if (semStartInput && semEndInput) {
-    // Fetch holidays once for working day calculation
-    let holidayDates = new Set();
-    fetch('/api/all-holidays').then(r => r.json()).then(holidays => {
-        holidayDates = new Set(holidays.map(h => h.date));
-        updateWorkingDays();
-    });
-
-    function updateWorkingDays() {
-        const start = semStartInput.value;
-        const end = semEndInput.value;
-        if (!start || !end) { workingDayCount.textContent = ''; return; }
-
-        const startDate = new Date(start + 'T00:00:00');
-        const endDate = new Date(end + 'T00:00:00');
-        let count = 0;
-        let current = new Date(startDate);
-        while (current <= endDate) {
-            const day = current.getDay();
-            const ds = `${current.getFullYear()}-${String(current.getMonth()+1).padStart(2,'0')}-${String(current.getDate()).padStart(2,'0')}`;
-            if (day !== 0 && day !== 6 && !holidayDates.has(ds)) count++;
-            current.setDate(current.getDate() + 1);
-        }
-        const color = count === 60 ? 'green' : 'red';
-        workingDayCount.innerHTML = `<span style="color:${color};font-weight:bold">Working days: ${count}/60</span>`;
-    }
-    const semEndFp = flatpickr(semEndInput, { ...fpOpts, onChange: updateWorkingDays });
-    flatpickr(semStartInput, { ...fpOpts, onChange: updateWorkingDays });
-
-    // +/- buttons: adjust end date to reach target working days
-    function adjustEndDate(delta) {
-        const end = semEndInput.value;
-        if (!end) return;
-        const d = new Date(end + 'T00:00:00');
-        d.setDate(d.getDate() + delta);
-        semEndFp.setDate(d);
-        updateWorkingDays();
-    }
-    document.getElementById('sem-end-minus').addEventListener('click', () => adjustEndDate(-1));
-    document.getElementById('sem-end-plus').addEventListener('click', () => adjustEndDate(1));
-}
-
-// Extend end date picker
-const extendEnd = document.getElementById('extend-end');
-if (extendEnd) {
-    flatpickr(extendEnd, { ...fpOpts, minDate: semesterEnd });
-}
-
-// Leave form date pickers
+// Leave form
 const leaveStart = document.getElementById('leave-start');
 const leaveEnd = document.getElementById('leave-end');
-if (leaveStart) flatpickr(leaveStart, { ...fpOpts, minDate: semesterStart, maxDate: semesterEnd });
-if (leaveEnd) flatpickr(leaveEnd, { ...fpOpts, minDate: semesterStart, maxDate: semesterEnd });
+const leaveDays = document.getElementById('leave-days');
+
+function computeEndDate() {
+    if (!leaveStart || !leaveStart.value || !leaveDays) return;
+    const start = new Date(leaveStart.value + 'T00:00:00');
+    const days = parseInt(leaveDays.value) || 1;
+    const end = new Date(start);
+    end.setDate(end.getDate() + days - 1);
+    if (leaveEnd) leaveEnd.value = toDateStr(end);
+}
+
+if (leaveStart) {
+    flatpickr(leaveStart, { ...fpOpts, minDate: semesterStart, maxDate: semesterEnd, onChange: computeEndDate });
+}
+if (leaveDays) {
+    document.getElementById('days-minus').addEventListener('click', () => {
+        const v = parseInt(leaveDays.value) || 1;
+        if (v > 1) { leaveDays.value = v - 1; computeEndDate(); }
+    });
+    document.getElementById('days-plus').addEventListener('click', () => {
+        leaveDays.value = (parseInt(leaveDays.value) || 1) + 1;
+        computeEndDate();
+    });
+}
 
 // Calendar initialization
 const calendarEl = document.getElementById('calendar');
@@ -263,8 +199,12 @@ if (calendarEl && semesterStart && semesterEnd) {
                 const current = new Date(start);
                 while (current <= end) {
                     const ds = toDateStr(current);
-                    if (l.leave_type === 'personal') personalLeaveDates.add(ds);
-                    else rainyDates.add(ds);
+                    const dow = current.getDay();
+                    // Skip weekends — they aren't working days
+                    if (dow !== 0 && dow !== 6) {
+                        if (l.leave_type === 'personal') personalLeaveDates.add(ds);
+                        else rainyDates.add(ds);
+                    }
                     current.setDate(current.getDate() + 1);
                 }
             });
@@ -282,7 +222,14 @@ if (calendarEl && semesterStart && semesterEnd) {
                 onChange: function(selectedDates) {
                     if (selectedDates.length === 2) {
                         leaveStart._flatpickr.setDate(selectedDates[0]);
-                        leaveEnd._flatpickr.setDate(selectedDates[1]);
+                        const diffTime = selectedDates[1] - selectedDates[0];
+                        const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                        if (leaveDays) leaveDays.value = diffDays;
+                        computeEndDate();
+                    } else if (selectedDates.length === 1) {
+                        leaveStart._flatpickr.setDate(selectedDates[0]);
+                        if (leaveDays) leaveDays.value = 1;
+                        computeEndDate();
                     }
                 },
                 onDayCreate: function(dObj, dStr, fp, dayElem) {

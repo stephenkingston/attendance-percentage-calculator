@@ -2,6 +2,10 @@
 
 {% block title %}Admin Panel{% endblock %}
 
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+{% endblock %}
+
 {% block content %}
 <div class="admin-header">
     <h1>Admin Panel</h1>
@@ -12,6 +16,61 @@
     </div>
 </div>
 
+<!-- Active Semester Management -->
+<div class="section">
+    <h2>Active Semester</h2>
+    {% if semester %}
+    <div class="admin-semester-info">
+        <p>
+            <strong>{{ semester.name }}</strong><br>
+            {{ semester.start_date.strftime('%d/%m/%Y') }} → {{ semester.end_date.strftime('%d/%m/%Y') }}
+        </p>
+        <form method="POST" action="{{ url_for('admin.update_semester') }}" class="form-inline admin-semester-form">
+            <div class="form-group">
+                <label for="admin-sem-start">Start Date</label>
+                <input type="text" id="admin-sem-start" name="start_date" placeholder="dd/mm/yyyy"
+                       value="{{ semester.start_date.isoformat() }}">
+            </div>
+            <div class="form-group">
+                <label for="admin-sem-end">End Date</label>
+                <input type="text" id="admin-sem-end" name="end_date" placeholder="dd/mm/yyyy"
+                       value="{{ semester.end_date.isoformat() }}">
+            </div>
+            <button type="submit" class="btn btn-primary btn-small">Update Dates</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin.delete_semester') }}" style="margin-top: 0.5rem">
+            <button type="submit" class="btn btn-danger btn-small" onclick="return confirm('Delete the semester and ALL user leaves? This cannot be undone.')">
+                Delete Semester
+            </button>
+        </form>
+    </div>
+    {% else %}
+    <p class="empty-state">No semester created yet.</p>
+    <form method="POST" action="{{ url_for('admin.create_semester') }}" class="form-inline">
+        <div class="form-group">
+            <label for="sem-name">Semester Name</label>
+            <input type="text" id="sem-name" name="name" placeholder="e.g. Semester 1 - Fall 2025" required>
+        </div>
+        <div class="form-group">
+            <label for="sem-start">Start Date</label>
+            <input type="text" id="sem-start" name="start_date" placeholder="dd/mm/yyyy" required>
+        </div>
+        <div class="form-group">
+            <label for="sem-end">End Date</label>
+            <div style="display:flex;align-items:center;gap:4px;">
+                <button type="button" id="sem-end-minus" class="btn btn-small" title="Decrease end date">&minus;</button>
+                <input type="text" id="sem-end" name="end_date" placeholder="dd/mm/yyyy" required>
+                <button type="button" id="sem-end-plus" class="btn btn-small" title="Increase end date">&plus;</button>
+            </div>
+        </div>
+        <div class="form-group">
+            <span id="working-day-count" class="working-day-indicator"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Create Semester</button>
+    </form>
+    {% endif %}
+</div>
+
 <div class="section">
     <h2>All Users ({{ user_data|length }})</h2>
     <table class="admin-table">
@@ -19,7 +78,6 @@
             <tr>
                 <th>Username</th>
                 <th>Role</th>
-                <th>Semester</th>
                 <th>Attendance</th>
                 <th>Leaves Taken</th>
                 <th>Remaining</th>
@@ -40,14 +98,6 @@
                     <span class="badge badge-admin">Admin</span>
                     {% else %}
                     <span class="badge badge-user">User</span>
-                    {% endif %}
-                </td>
-                <td>
-                    {% if ud.semester %}
-                    {{ ud.semester.name }}
-                    <br><small class="text-muted">{{ ud.semester.start_date.strftime('%d/%m/%Y') }} - {{ ud.semester.end_date.strftime('%d/%m/%Y') }}</small>
-                    {% else %}
-                    <span class="text-muted">—</span>
                     {% endif %}
                 </td>
                 <td>
@@ -78,4 +128,66 @@
         </tbody>
     </table>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+const fpOpts = {
+    dateFormat: 'Y-m-d',
+    altInput: true,
+    altFormat: 'd/m/Y',
+    allowInput: true,
+};
+
+// Semester date pickers (for editing existing semester)
+document.querySelectorAll('#admin-sem-start, #admin-sem-end').forEach(el => {
+    flatpickr(el, fpOpts);
+});
+
+// Semester creation date pickers + weekday counter
+const semStartInput = document.getElementById('sem-start');
+const semEndInput = document.getElementById('sem-end');
+const workingDayCount = document.getElementById('working-day-count');
+
+if (semStartInput && semEndInput) {
+    let holidayDates = new Set();
+    fetch('/api/all-holidays').then(r => r.json()).then(holidays => {
+        holidayDates = new Set(holidays.map(h => h.date));
+        updateWorkingDays();
+    });
+
+    function updateWorkingDays() {
+        const start = semStartInput.value;
+        const end = semEndInput.value;
+        if (!start || !end) { workingDayCount.textContent = ''; return; }
+
+        const startDate = new Date(start + 'T00:00:00');
+        const endDate = new Date(end + 'T00:00:00');
+        let count = 0;
+        let current = new Date(startDate);
+        while (current <= endDate) {
+            const day = current.getDay();
+            const ds = `${current.getFullYear()}-${String(current.getMonth()+1).padStart(2,'0')}-${String(current.getDate()).padStart(2,'0')}`;
+            if (day !== 0 && day !== 6 && !holidayDates.has(ds)) count++;
+            current.setDate(current.getDate() + 1);
+        }
+        const color = count === 60 ? 'green' : 'red';
+        workingDayCount.innerHTML = `<span style="color:${color};font-weight:bold">Working days: ${count}/60</span>`;
+    }
+    const semEndFp = flatpickr(semEndInput, { ...fpOpts, onChange: updateWorkingDays });
+    flatpickr(semStartInput, { ...fpOpts, onChange: updateWorkingDays });
+
+    function adjustEndDate(delta) {
+        const end = semEndInput.value;
+        if (!end) return;
+        const d = new Date(end + 'T00:00:00');
+        d.setDate(d.getDate() + delta);
+        semEndFp.setDate(d);
+        updateWorkingDays();
+    }
+    document.getElementById('sem-end-minus').addEventListener('click', () => adjustEndDate(-1));
+    document.getElementById('sem-end-plus').addEventListener('click', () => adjustEndDate(1));
+}
+</script>
 {% endblock %}

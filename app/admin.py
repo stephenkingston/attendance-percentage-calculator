@@ -1,4 +1,4 @@
-"""Admin panel routes — user management, holiday management, semester/leave overrides."""
+"""Admin panel routes — global semester management, user management, holiday management."""
 
 from datetime import date, datetime
 from functools import wraps
@@ -11,6 +11,7 @@ from app.attendance import (
     calculate_attendance,
     get_all_rainy_holiday_days,
     count_leave_working_days,
+    count_weekdays,
 )
 from app.holidays import (
     ALL_HOLIDAYS,
@@ -42,33 +43,122 @@ def admin_required(f):
 @admin_bp.route("/")
 @admin_required
 def panel():
-    """Admin dashboard — overview of all users."""
+    """Admin dashboard — global semester overview + all users."""
+    semester = Semester.query.order_by(Semester.id.desc()).first()
     users = User.query.order_by(User.created_at).all()
     user_data = []
 
     for user in users:
-        semester = (
-            Semester.query.filter_by(user_id=user.id)
-            .order_by(Semester.id.desc())
-            .first()
-        )
         stats = None
         total_leaves = 0
         if semester:
-            leaves = Leave.query.filter_by(semester_id=semester.id).all()
+            leaves = Leave.query.filter_by(
+                semester_id=semester.id, user_id=user.id
+            ).all()
             stats = calculate_attendance(semester, leaves)
             total_leaves = stats["personal_leaves_taken"]
 
         user_data.append(
             {
                 "user": user,
-                "semester": semester,
                 "stats": stats,
                 "total_leaves": total_leaves,
             }
         )
 
-    return render_template("admin/panel.html", user_data=user_data)
+    return render_template("admin/panel.html", semester=semester, user_data=user_data)
+
+
+# ── Global Semester Management ───────────────────────────────────────────────
+
+
+@admin_bp.route("/semester/create", methods=["POST"])
+@admin_required
+def create_semester():
+    """Create the global semester (only one allowed at a time)."""
+    existing = Semester.query.first()
+    if existing:
+        flash(
+            "A semester already exists. Delete it first to create a new one.", "error"
+        )
+        return redirect(url_for("admin.panel"))
+
+    name = request.form.get("name", "").strip()
+    start_str = request.form.get("start_date")
+    end_str = request.form.get("end_date")
+
+    if not name or not start_str or not end_str:
+        flash("All fields are required.", "error")
+        return redirect(url_for("admin.panel"))
+
+    start_date = date.fromisoformat(start_str)
+    end_date = date.fromisoformat(end_str)
+
+    if end_date <= start_date:
+        flash("End date must be after start date.", "error")
+        return redirect(url_for("admin.panel"))
+
+    eff_holidays = get_effective_holidays()
+    holidays_in_range = sum(
+        1 for d in eff_holidays if start_date <= d <= end_date and d.weekday() < 5
+    )
+    working = count_weekdays(start_date, end_date) - holidays_in_range
+    if working != 60:
+        flash(
+            f"Semester must have exactly 60 working days. Currently {working} in the selected range.",
+            "error",
+        )
+        return redirect(url_for("admin.panel"))
+
+    semester = Semester(
+        name=name,
+        start_date=start_date,
+        end_date=end_date,
+        created_by=current_user.id,
+    )
+    db.session.add(semester)
+    db.session.commit()
+    flash("Semester created successfully!", "success")
+    return redirect(url_for("admin.panel"))
+
+
+@admin_bp.route("/semester/update", methods=["POST"])
+@admin_required
+def update_semester():
+    """Update the global semester dates."""
+    semester = Semester.query.order_by(Semester.id.desc()).first()
+    if not semester:
+        flash("No semester found.", "error")
+        return redirect(url_for("admin.panel"))
+
+    start_str = request.form.get("start_date")
+    end_str = request.form.get("end_date")
+
+    if start_str:
+        semester.start_date = date.fromisoformat(start_str)
+    if end_str:
+        semester.end_date = date.fromisoformat(end_str)
+
+    if semester.end_date <= semester.start_date:
+        flash("End date must be after start date.", "error")
+        return redirect(url_for("admin.panel"))
+
+    db.session.commit()
+    flash("Semester updated.", "success")
+    return redirect(url_for("admin.panel"))
+
+
+@admin_bp.route("/semester/delete", methods=["POST"])
+@admin_required
+def delete_semester():
+    """Delete the global semester and ALL user leaves."""
+    semester = Semester.query.order_by(Semester.id.desc()).first()
+    if semester:
+        Leave.query.filter_by(semester_id=semester.id).delete()
+        db.session.delete(semester)
+        db.session.commit()
+        flash("Semester and all leaves deleted.", "success")
+    return redirect(url_for("admin.panel"))
 
 
 # ── User Management ─────────────────────────────────────────────────────────
@@ -77,15 +167,13 @@ def panel():
 @admin_bp.route("/user/<int:user_id>")
 @admin_required
 def user_detail(user_id):
-    """View and manage a specific user."""
+    """View and manage a specific user's leaves."""
     user = db.session.get(User, user_id)
     if not user:
         flash("User not found.", "error")
         return redirect(url_for("admin.panel"))
 
-    semester = (
-        Semester.query.filter_by(user_id=user.id).order_by(Semester.id.desc()).first()
-    )
+    semester = Semester.query.order_by(Semester.id.desc()).first()
     stats = None
     leaves = []
     excluded_dates = set()
@@ -93,7 +181,7 @@ def user_detail(user_id):
 
     if semester:
         leaves = (
-            Leave.query.filter_by(semester_id=semester.id)
+            Leave.query.filter_by(semester_id=semester.id, user_id=user.id)
             .order_by(Leave.start_date)
             .all()
         )
@@ -150,7 +238,7 @@ def toggle_admin(user_id):
 @admin_bp.route("/user/<int:user_id>/delete", methods=["POST"])
 @admin_required
 def delete_user(user_id):
-    """Delete a user and all their data."""
+    """Delete a user and all their leaves."""
     user = db.session.get(User, user_id)
     if not user:
         flash("User not found.", "error")
@@ -160,66 +248,12 @@ def delete_user(user_id):
         flash("You can't delete yourself.", "error")
         return redirect(url_for("admin.user_detail", user_id=user_id))
 
-    # Delete all related data
-    for semester in Semester.query.filter_by(user_id=user.id).all():
-        Leave.query.filter_by(semester_id=semester.id).delete()
-        db.session.delete(semester)
+    # Delete user's leaves only (semester is global)
+    Leave.query.filter_by(user_id=user.id).delete()
     db.session.delete(user)
     db.session.commit()
     flash(f"User {user.username} has been deleted.", "success")
     return redirect(url_for("admin.panel"))
-
-
-# ── Semester Management (Admin overrides) ────────────────────────────────────
-
-
-@admin_bp.route("/user/<int:user_id>/semester/update", methods=["POST"])
-@admin_required
-def update_user_semester(user_id):
-    """Admin can update a user's semester dates."""
-    user = db.session.get(User, user_id)
-    if not user:
-        flash("User not found.", "error")
-        return redirect(url_for("admin.panel"))
-
-    semester = Semester.query.filter_by(user_id=user.id).first()
-    if not semester:
-        flash("User has no semester.", "error")
-        return redirect(url_for("admin.user_detail", user_id=user_id))
-
-    start_str = request.form.get("start_date")
-    end_str = request.form.get("end_date")
-
-    if start_str:
-        semester.start_date = date.fromisoformat(start_str)
-    if end_str:
-        semester.end_date = date.fromisoformat(end_str)
-
-    if semester.end_date <= semester.start_date:
-        flash("End date must be after start date.", "error")
-        return redirect(url_for("admin.user_detail", user_id=user_id))
-
-    db.session.commit()
-    flash(f"Semester dates updated for {user.username}.", "success")
-    return redirect(url_for("admin.user_detail", user_id=user_id))
-
-
-@admin_bp.route("/user/<int:user_id>/semester/delete", methods=["POST"])
-@admin_required
-def delete_user_semester(user_id):
-    """Admin can delete a user's semester."""
-    user = db.session.get(User, user_id)
-    if not user:
-        flash("User not found.", "error")
-        return redirect(url_for("admin.panel"))
-
-    semester = Semester.query.filter_by(user_id=user.id).first()
-    if semester:
-        Leave.query.filter_by(semester_id=semester.id).delete()
-        db.session.delete(semester)
-        db.session.commit()
-        flash(f"Semester deleted for {user.username}.", "success")
-    return redirect(url_for("admin.user_detail", user_id=user_id))
 
 
 # ── Leave Management (Admin overrides) ───────────────────────────────────────
@@ -234,9 +268,9 @@ def add_user_leave(user_id):
         flash("User not found.", "error")
         return redirect(url_for("admin.panel"))
 
-    semester = Semester.query.filter_by(user_id=user.id).first()
+    semester = Semester.query.order_by(Semester.id.desc()).first()
     if not semester:
-        flash("User has no semester.", "error")
+        flash("No active semester.", "error")
         return redirect(url_for("admin.user_detail", user_id=user_id))
 
     start_str = request.form.get("start_date")
@@ -256,6 +290,7 @@ def add_user_leave(user_id):
 
     leave = Leave(
         semester_id=semester.id,
+        user_id=user.id,
         start_date=start_date,
         end_date=end_date,
         leave_type=leave_type,

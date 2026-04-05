@@ -12,7 +12,7 @@ class User(UserMixin, db.Model):
     is_admin = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-    semesters = db.relationship("Semester", backref="user", lazy=True)
+    leaves = db.relationship("Leave", backref="user", lazy=True)
 
     def set_password(self, password):
         self.password_hash = bcrypt.generate_password_hash(password).decode("utf-8")
@@ -22,13 +22,15 @@ class User(UserMixin, db.Model):
 
 
 class Semester(db.Model):
+    """Global semester — only one active at a time, managed by admin."""
+
     __tablename__ = "semesters"
 
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     name = db.Column(db.String(100), nullable=False)
     start_date = db.Column(db.Date, nullable=False)
     end_date = db.Column(db.Date, nullable=False)
+    created_by = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     leaves = db.relationship("Leave", backref="semester", lazy=True)
@@ -39,6 +41,7 @@ class Leave(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     semester_id = db.Column(db.Integer, db.ForeignKey("semesters.id"), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     start_date = db.Column(db.Date, nullable=False)
     end_date = db.Column(db.Date, nullable=False)
     leave_type = db.Column(db.String(20), nullable=False)  # 'personal' or 'rainy'
