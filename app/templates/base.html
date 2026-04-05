@@ -13,6 +13,9 @@
         <div class="nav-brand">Attendance Tracker</div>
         <div class="nav-right">
             <span class="nav-user">{{ current_user.username }}</span>
+            {% if current_user.is_admin %}
+            <a href="{{ url_for('admin.panel') }}" class="btn btn-admin-nav">Admin</a>
+            {% endif %}
             <a href="{{ url_for('auth.logout') }}" class="btn btn-logout">Logout</a>
         </div>
     </nav>

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+    <h1>Admin Panel</h1>
+    <div class="admin-nav">
+        <a href="{{ url_for('admin.panel') }}" class="btn btn-primary btn-small">Users</a>
+        <a href="{{ url_for('admin.holidays') }}" class="btn btn-small">Manage Holidays</a>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-small">← Back to Dashboard</a>
+    </div>
+</div>
+
+<div class="section">
+    <h2>All Users ({{ user_data|length }})</h2>
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Username</th>
+                <th>Role</th>
+                <th>Semester</th>
+                <th>Attendance</th>
+                <th>Leaves Taken</th>
+                <th>Remaining</th>
+                <th>Joined</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ud in user_data %}
+            <tr>
+                <td>
+                    <a href="{{ url_for('admin.user_detail', user_id=ud.user.id) }}" class="user-link">
+                        {{ ud.user.username }}
+                    </a>
+                </td>
+                <td>
+                    {% if ud.user.is_admin %}
+                    <span class="badge badge-admin">Admin</span>
+                    {% else %}
+                    <span class="badge badge-user">User</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if ud.semester %}
+                    {{ ud.semester.name }}
+                    <br><small class="text-muted">{{ ud.semester.start_date.strftime('%d/%m/%Y') }} - {{ ud.semester.end_date.strftime('%d/%m/%Y') }}</small>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if ud.stats %}
+                    <span class="{% if ud.stats.is_below_threshold %}text-danger{% else %}text-success{% endif %}">
+                        {{ ud.stats.attendance_percentage }}%
+                    </span>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td>{{ ud.total_leaves if ud.stats else '—' }}</td>
+                <td>
+                    {% if ud.stats %}
+                    <span class="{% if ud.stats.remaining_leaves <= 0 %}text-danger{% endif %}">
+                        {{ ud.stats.remaining_leaves }}
+                    </span>
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td>{{ ud.user.created_at.strftime('%d/%m/%Y') }}</td>
+                <td>
+                    <a href="{{ url_for('admin.user_detail', user_id=ud.user.id) }}" class="btn btn-primary btn-small">View</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block title %}User: {{ target_user.username }}{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+{% endblock %}
+
+{% block content %}
+<div class="admin-header">
+    <h1>User: {{ target_user.username }}</h1>
+    <div class="admin-nav">
+        <a href="{{ url_for('admin.panel') }}" class="btn btn-small">← All Users</a>
+        <a href="{{ url_for('admin.holidays') }}" class="btn btn-small">Manage Holidays</a>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-small">My Dashboard</a>
+    </div>
+</div>
+
+<!-- User Info & Actions -->
+<div class="section">
+    <h2>Account</h2>
+    <div class="user-info-row">
+        <div>
+            <strong>Username:</strong> {{ target_user.username }}<br>
+            <strong>Role:</strong>
+            {% if target_user.is_admin %}
+            <span class="badge badge-admin">Admin</span>
+            {% else %}
+            <span class="badge badge-user">User</span>
+            {% endif %}
+            <br>
+            <strong>Joined:</strong> {{ target_user.created_at.strftime('%d/%m/%Y %H:%M') }}
+        </div>
+        <div class="user-actions">
+            {% if target_user.id != current_user.id %}
+            <form method="POST" action="{{ url_for('admin.toggle_admin', user_id=target_user.id) }}" style="display:inline">
+                {% if target_user.is_admin %}
+                <button type="submit" class="btn btn-small btn-danger" onclick="return confirm('Remove admin privileges from {{ target_user.username }}?')">
+                    Remove Admin
+                </button>
+                {% else %}
+                <button type="submit" class="btn btn-small btn-primary">
+                    Make Admin
+                </button>
+                {% endif %}
+            </form>
+            <form method="POST" action="{{ url_for('admin.delete_user', user_id=target_user.id) }}" style="display:inline">
+                <button type="submit" class="btn btn-small btn-danger" onclick="return confirm('DELETE user {{ target_user.username }} and all their data? This cannot be undone.')">
+                    Delete User
+                </button>
+            </form>
+            {% else %}
+            <span class="text-muted">(This is you)</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Attendance Stats -->
+{% if stats %}
+<div class="stats-row">
+    <div class="stat-card {% if stats.is_below_threshold %}stat-danger{% else %}stat-success{% endif %}">
+        <div class="stat-value">{{ stats.attendance_percentage }}%</div>
+        <div class="stat-label">Attendance</div>
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: {{ [stats.attendance_percentage, 100]|min }}%"></div>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.days_attended }} <small>/ {{ stats.days_elapsed }}</small></div>
+        <div class="stat-label">Days Attended / Elapsed</div>
+    </div>
+    <div class="stat-card {% if stats.remaining_leaves <= 0 %}stat-danger{% else %}stat-success{% endif %}">
+        <div class="stat-value">{{ stats.remaining_leaves }}</div>
+        <div class="stat-label">Leaves Remaining</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ stats.total_working_days }}</div>
+        <div class="stat-label">Total Working Days</div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Semester Management -->
+<div class="section">
+    <h2>Semester</h2>
+    {% if semester %}
+    <div class="admin-semester-info">
+        <p>
+            <strong>{{ semester.name }}</strong><br>
+            {{ semester.start_date.strftime('%d/%m/%Y') }} → {{ semester.end_date.strftime('%d/%m/%Y') }}
+        </p>
+        <form method="POST" action="{{ url_for('admin.update_user_semester', user_id=target_user.id) }}" class="form-inline admin-semester-form">
+            <div class="form-group">
+                <label for="admin-sem-start">Start Date</label>
+                <input type="text" id="admin-sem-start" name="start_date" placeholder="dd/mm/yyyy"
+                       value="{{ semester.start_date.isoformat() }}">
+            </div>
+            <div class="form-group">
+                <label for="admin-sem-end">End Date</label>
+                <input type="text" id="admin-sem-end" name="end_date" placeholder="dd/mm/yyyy"
+                       value="{{ semester.end_date.isoformat() }}">
+            </div>
+            <button type="submit" class="btn btn-primary btn-small">Update Dates</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin.delete_user_semester', user_id=target_user.id) }}" style="margin-top: 0.5rem">
+            <button type="submit" class="btn btn-danger btn-small" onclick="return confirm('Delete semester and all leaves for {{ target_user.username }}?')">
+                Delete Semester
+            </button>
+        </form>
+    </div>
+    {% else %}
+    <p class="empty-state">No semester created.</p>
+    {% endif %}
+</div>
+
+<!-- Leave Management -->
+<div class="section">
+    <h2>Leaves</h2>
+
+    {% if semester %}
+    <!-- Add leave form -->
+    <form method="POST" action="{{ url_for('admin.add_user_leave', user_id=target_user.id) }}" class="form-inline" style="margin-bottom: 1rem">
+        <div class="form-group">
+            <label for="admin-leave-start">Start Date</label>
+            <input type="text" id="admin-leave-start" name="start_date" placeholder="dd/mm/yyyy" required>
+        </div>
+        <div class="form-group">
+            <label for="admin-leave-end">End Date</label>
+            <input type="text" id="admin-leave-end" name="end_date" placeholder="dd/mm/yyyy" required>
+        </div>
+        <div class="form-group">
+            <label>Type</label>
+            <div class="radio-group">
+                <label><input type="radio" name="leave_type" value="personal" checked> Personal</label>
+                <label><input type="radio" name="leave_type" value="rainy"> Rainy/Official</label>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-small">Add Leave</button>
+    </form>
+
+    {% if leaves %}
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Dates</th>
+                <th>Type</th>
+                <th>Days</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for leave in leaves %}
+            <tr>
+                <td>{{ leave.start_date.strftime('%d/%m/%Y') }} → {{ leave.end_date.strftime('%d/%m/%Y') }}</td>
+                <td class="leave-type-{{ leave.leave_type }}">
+                    {{ 'Personal' if leave.leave_type == 'personal' else 'Rainy/Official' }}
+                </td>
+                <td>{{ leave_day_count(leave) }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('admin.delete_user_leave', user_id=target_user.id, leave_id=leave.id) }}">
+                        <button type="submit" class="btn btn-danger btn-small">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="empty-state">No leaves recorded.</p>
+    {% endif %}
+    {% else %}
+    <p class="empty-state">No semester — leaves cannot be managed.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+const fpOpts = {
+    dateFormat: 'Y-m-d',
+    altInput: true,
+    altFormat: 'd/m/Y',
+    allowInput: true,
+};
+const semStart = '{{ semester.start_date.isoformat() if semester else "" }}';
+const semEnd = '{{ semester.end_date.isoformat() if semester else "" }}';
+
+document.querySelectorAll('#admin-sem-start, #admin-sem-end').forEach(el => {
+    flatpickr(el, fpOpts);
+});
+
+if (semStart && semEnd) {
+    flatpickr('#admin-leave-start', { ...fpOpts, minDate: semStart, maxDate: semEnd });
+    flatpickr('#admin-leave-end', { ...fpOpts, minDate: semStart, maxDate: semEnd });
+}
+</script>
+{% endblock %}

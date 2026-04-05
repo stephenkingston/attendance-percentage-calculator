@@ -78,7 +78,8 @@ body {
 
 input[type="text"],
 input[type="password"],
-input[type="date"] {
+input[type="date"],
+select {
     width: 100%;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--border);
@@ -281,3 +282,104 @@ input.flatpickr-input:focus { border-color: var(--primary); }
 
 /* Working day indicator */
 .working-day-indicator { font-size: 0.9rem; line-height: 2.2; }
+
+/* Admin nav button */
+.btn-admin-nav {
+    background: #7c3aed;
+    color: white;
+    border: none;
+    padding: 0.4rem 1rem;
+    font-weight: 600;
+}
+.btn-admin-nav:hover { background: #6d28d9; }
+
+/* Admin panel */
+.admin-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+.admin-header h1 { font-size: 1.5rem; }
+.admin-nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+.admin-table th, .admin-table td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+.admin-table th {
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.admin-table tr:hover { background: rgba(255,255,255,0.03); }
+
+.user-link { color: var(--primary); text-decoration: none; font-weight: 500; }
+.user-link:hover { text-decoration: underline; }
+
+.text-muted { color: var(--text-muted); }
+.text-danger { color: var(--danger); font-weight: 600; }
+.text-success { color: var(--success); font-weight: 600; }
+
+/* Badges */
+.badge {
+    display: inline-block;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+.badge-admin { background: #7c3aed; color: #fff; }
+.badge-user { background: var(--border); color: var(--text-muted); }
+.badge-national { background: #2563eb; color: #fff; }
+.badge-tn { background: #ea580c; color: #fff; }
+.badge-official { background: #7c3aed; color: #fff; }
+
+/* User detail page */
+.user-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.user-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+
+.admin-semester-form { margin-top: 0.75rem; }
+
+@media (max-width: 768px) {
+    .admin-header { flex-direction: column; align-items: flex-start; }
+    .admin-table { font-size: 0.8rem; }
+    .admin-table th, .admin-table td { padding: 0.4rem 0.5rem; }
+}
+
+/* Section header with inline controls */
+.section-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+.section-header-row h2 { margin-bottom: 0; }
+
+.year-filter {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.year-filter label { font-size: 0.9rem; font-weight: 500; white-space: nowrap; }
+.year-filter select { width: auto; min-width: 90px; }

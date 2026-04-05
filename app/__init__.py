@@ -6,7 +6,7 @@ from config import Config
 
 db = SQLAlchemy()
 login_manager = LoginManager()
-login_manager.login_view = 'auth.login'
+login_manager.login_view = "auth.login"
 bcrypt = Bcrypt()
 
 
@@ -26,9 +26,11 @@ def create_app():
 
     from app.auth import auth_bp
     from app.routes import main_bp
+    from app.admin import admin_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
+    app.register_blueprint(admin_bp)
 
     with app.app_context():
         db.create_all()
